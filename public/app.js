@@ -19,14 +19,14 @@ function play(name) {
 }
 for (const [name, file] of Object.entries({ auction: "auction", button: "button", sold: "sold" }))
   fetch(`audio/${file}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(d => ctx.decodeAudioData(d))
-    .then(b => { buf[name] = b; if (name === "auction") startBed(); }).catch(() => {});
+    .then(b => { buf[name] = b; if (name === "auction") startBed(); }).catch(() => console.warn(`audio/${file}.mp3 did not load`));
 let bedOn;
 function startBed() {
   bedOn?.stop();
   if (buf.auction) { bedOn = ctx.createBufferSource(); bedOn.buffer = buf.auction; bedOn.loop = true; bedOn.connect(bed); bedOn.start(); }
   else { bedOn = ctx.createOscillator(); bedOn.frequency.value = 110; const g = ctx.createGain(); g.gain.value = .3; bedOn.connect(g).connect(bed); bedOn.start(); }
 }
-const mood = () => bed.gain.setTargetAtTime(!audio ? 0 : S?.auction?.status === "live" ? .25 : .03, ctx.currentTime, .2);
+const mood = () => bed.gain.setTargetAtTime(!audio ? 0 : S?.auction?.status === "live" ? .5 : .25, ctx.currentTime, .2);
 document.addEventListener("click", e => { if (audio) ctx.resume(); if (e.target.closest("button")) play("button"); }, true);
 function enableAudio() {
   audio = true; ctx.resume().then(() => { if (!bedOn) startBed(); mood(); });
