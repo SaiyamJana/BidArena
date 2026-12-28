@@ -26,7 +26,7 @@ function startBed() {
   if (buf.auction) { bedOn = ctx.createBufferSource(); bedOn.buffer = buf.auction; bedOn.loop = true; bedOn.connect(bed); bedOn.start(); }
   else { bedOn = ctx.createOscillator(); bedOn.frequency.value = 110; const g = ctx.createGain(); g.gain.value = .3; bedOn.connect(g).connect(bed); bedOn.start(); }
 }
-const mood = () => bed.gain.setTargetAtTime(!audio ? 0 : S?.auction?.status === "live" ? .5 : .25, ctx.currentTime, .2);
+const mood = () => bed.gain.setTargetAtTime(!audio ? 0 : speaking ? .02 : S?.auction?.status === "live" ? .2 : .1, ctx.currentTime, .2);
 document.addEventListener("click", e => { if (audio) ctx.resume(); if (e.target.closest("button")) play("button"); }, true);
 function enableAudio() {
   audio = true; ctx.resume().then(() => { if (!bedOn) startBed(); mood(); });
@@ -34,10 +34,13 @@ function enableAudio() {
   draw();
 }
 const heard = new Set();
+var speaking = 0; // music dips while this is above zero
 function speak(text) {
   if (!audio || !window.speechSynthesis) return;
   const u = new SpeechSynthesisUtterance(text), v = speechSynthesis.getVoices().find(v => v.voiceURI === localStorage.voice);
   if (v) { u.voice = v; u.lang = v.lang; }
+  speaking++; mood();
+  u.onend = u.onerror = () => { speaking = Math.max(0, speaking - 1); mood(); };
   speechSynthesis.speak(u);
 }
 if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => draw();
@@ -60,7 +63,10 @@ io_.on("watching", n => { watching = n; if ($("watch")) $("watch").textContent =
 io_.on("announce", ({ id, text }) => { if (heard.has(id)) return; heard.add(id); if (S?.auction) S.auction.note = text; else D.shout = text; draw(); speak(text); });
 const relog = () => { io_.disconnect().connect(); };
 function login() { emit("login", { user: D.u, pass: D.p }, r => { localStorage.token = r.token; delete D.p; loginOpen = false; relog(); }); }
-function out() { delete localStorage.token; D = {}; C = null; tab = "Auction"; relog(); }
+function out() {
+  const done = () => { delete localStorage.token; D = {}; C = null; tab = "Auction"; relog(); };
+  S?.me?.role === "captain" ? act("logout", {}, done) : done();
+}
 
 /* form helpers: every input is bound to a draft, so redraws keep what you typed */
 const get = k => k.startsWith("C.") ? k.slice(2).split(".").reduce((o, p) => o?.[p], C) : D[k];
@@ -97,7 +103,7 @@ const colour = i => `style="--c:hsl(${(i * 137 + 350) % 360} 85% 64%)"`;
 const money = n => `${n} ${h(S.auction.cfg.currency)}`;
 function squads() {
   const a = S.auction;
-  return `<div class="teams">${a.teams.map(t => `<section class="card team" ${colour(t.id)}><h3>${h(t.name)}</h3><small>${h(t.captain)} (captain)</small><div class="purse"><b>${t.left}</b> ${h(a.cfg.currency)} left</div><div class="meter"><i style="width:${Math.min(100, t.spent / t.purse * 100)}%"></i></div><small>Spent ${t.spent}, squad ${t.size}/${a.cfg.teamSize}, ${t.slots} open</small><ul>${a.players.filter(p => p.team === t.id).map(p => `<li><span>${h(p.name)}</span><b>${p.status === "retained" ? "Preselected" : p.price}</b></li>`).join("")}</ul></section>`).join("")}</div>`;
+  return `<div class="teams">${a.teams.map(t => `<section class="card team" ${colour(t.id)}><h3>${h(t.name)}</h3><small>${h(t.captain)} (captain)</small>${S.me?.role === "organizer" ? `<div>${t.online ? "🟢 Online" : t.loggedIn ? "🟡 Logged in, offline" : "⚪ Not logged in"}</div>` : ""}<div class="purse"><b>${t.left}</b> ${h(a.cfg.currency)} left</div><div class="meter"><i style="width:${Math.min(100, t.spent / t.purse * 100)}%"></i></div><small>Spent ${t.spent}, squad ${t.size}/${a.cfg.teamSize}, ${t.slots} open</small><ul>${a.players.filter(p => p.team === t.id).map(p => `<li><span>${h(p.name)}</span><b>${p.status === "retained" ? "Preselected" : p.price}</b></li>`).join("")}</ul></section>`).join("")}</div>`;
 }
 const listed = s => S.auction.players.filter(p => p.status === s);
 function summary() {
