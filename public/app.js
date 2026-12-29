@@ -26,7 +26,7 @@ function startBed() {
   if (buf.auction) { bedOn = ctx.createBufferSource(); bedOn.buffer = buf.auction; bedOn.loop = true; bedOn.connect(bed); bedOn.start(); }
   else { bedOn = ctx.createOscillator(); bedOn.frequency.value = 110; const g = ctx.createGain(); g.gain.value = .3; bedOn.connect(g).connect(bed); bedOn.start(); }
 }
-const mood = () => bed.gain.setTargetAtTime(!audio ? 0 : speaking ? .02 : S?.auction?.status === "live" ? .2 : .1, ctx.currentTime, .2);
+const mood = () => bed.gain.setTargetAtTime(!audio ? 0 : speaking ? .02 : S?.auction?.status === "live" ? .08 : .05, ctx.currentTime, .2);
 document.addEventListener("click", e => { if (audio) ctx.resume(); if (e.target.closest("button")) play("button"); }, true);
 function enableAudio() {
   audio = true; ctx.resume().then(() => { if (!bedOn) startBed(); mood(); });
